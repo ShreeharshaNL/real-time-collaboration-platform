@@ -1,0 +1,96 @@
+{
+  "info": {
+    "name": "Read activity",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://collab.shreeharsha.online"
+    }
+  ],
+  "item": [
+    {
+      "name": "Choose a record",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tasks?boardId=bd-sprint-42"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const records = pm.response.json().tasks;",
+              "pm.test('Demo contains records', () => pm.expect(records).to.have.length.above(0));",
+              "pm.collectionVariables.set('recordId', records[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read first page",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tasks/{{recordId}}/activity"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const page = pm.response.json();",
+              "pm.test('Bounded record page', () => {",
+              "  pm.expect(page.entries).to.be.an('array');",
+              "  pm.expect(page.entries.length).to.be.at.most(8);",
+              "  pm.expect([null, 8]).to.include(page.nextOffset);",
+              "  page.entries.forEach(row => pm.expect(row).to.have.property('to_status'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid offset",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tasks/{{recordId}}/activity?offset=-1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown record",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/tasks/absent-release-fixture/activity"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -63,3 +63,16 @@ cd server
 npm install
 npm start
 ```
+
+## Task activity
+
+A task card opens its recorded creation and status changes. D1 triggers write task creation and subsequent status changes in the same database transaction as the task write. Updating a task to its current status does not add a row.
+
+| Request | Result |
+| --- | --- |
+| `GET /api/tasks/:id/activity?offset=0` | Up to eight events ordered by the activity sequence. Entries include `from_status`, `to_status`, and `created_at`. |
+| Next page | Pass the previous `nextOffset` as `offset`. The last page returns `nextOffset: null`. |
+| Invalid offset | HTTP 400. |
+| Unknown task ID | HTTP 404. |
+
+Apply the migration with `npx wrangler d1 migrations apply collab-platform-db --remote`. History begins when this migration was applied. Existing tasks remain in place and aren't represented by synthetic historical events. The visible field-change timeline takes inspiration from [GitHub issue field timelines](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-and-managing-issue-fields).

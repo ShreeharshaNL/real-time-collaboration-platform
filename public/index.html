@@ -4,300 +4,284 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SyncEngine — Real-Time Collaborative Engineering Platform</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="utilities.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased text-[#f4f2ec] bg-[#0a0a0c] selection:bg-[#c8f07a] selection:text-[#0a0a0c]">
-    
-    <!-- Top Navigation (Kinetic Design Language) -->
-    <header class="max-w-7xl mx-auto w-full px-6 h-20 flex items-center justify-between z-50">
-        <!-- Logo -->
-        <a href="/" class="flex items-center space-x-2.5 text-[22px] font-extrabold tracking-[-0.03em] text-[#f4f2ec]">
-            <span class="kinetic-circle">
-                <span class="kinetic-circle-outer"></span>
-                <span class="kinetic-circle-inner"></span>
-            </span>
-            <span>SyncEngine</span>
-        </a>
+<header class="mast">
+    <nav class="flex-wrap">
+        <a class="brand" href="/">SyncEngine</a>
+        <span>DO WebSockets + Yjs CRDT</span>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+            <span id="wsConnBadge" class="chip bg-white/10 text-[#8e8e96]">OFFLINE</span>
+            <span id="authStatusBadge" class="chip bg-white/10 text-[#f4f2ec]">Guest (Read-Only)</span>
+            <button id="demoLoginBtn" type="button" class="chip chip-lime cursor-pointer">Demo Session</button>
+            <button id="openAuthModalBtn" type="button" class="chip bg-white/10 text-white cursor-pointer">Sign In</button>
+            <button id="logoutBtn" type="button" class="hidden chip chip-pink cursor-pointer">Sign Out</button>
+            <a href="#board">Board</a>
+            <a href="#crdt-doc">CRDT Doc</a>
+            <a href="https://github.com/ShreeharshaNL/real-time-collaboration-platform">GitHub</a>
+        </div>
+    </nav>
+</header>
 
-        <!-- Center Status Pill -->
-        <div class="hidden sm:flex items-center">
-            <div class="flex items-center space-x-2.5 rounded-full px-5 py-2 text-xs font-mono font-bold bg-[#141416] border border-white/10">
-                <span class="h-2 w-2 rounded-full bg-[#c8f07a] animate-pulse"></span>
-                <span class="text-[#8e8e96]">Socket Cluster:</span>
-                <span class="text-white">Redis 7.2 Mesh Connected</span>
+<main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 space-y-12">
+
+    <!-- Hero & Workspace Controls -->
+    <section id="hero" class="workspace-head">
+        <div>
+            <h1>Project workspace</h1>
+            <p>Collaborate in real time over native Hibernatable Durable Object WebSockets (`wss://`), Yjs CRDT state synchronization, optimistic task version locks (`HTTP 409`), sequence-based reconnect recovery, and strict workspace RBAC.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+            <select id="workspaceSelect" aria-label="Active workspace" class="bg-[#141416] border border-white/15 rounded-full px-4 py-2 text-xs font-mono text-white"></select>
+            <button id="newWsBtn" type="button" class="chip bg-white/10 text-white cursor-pointer">+ Private Workspace</button>
+            <button id="inviteBtn" type="button" class="chip bg-white/10 text-[#c8f07a] cursor-pointer">Invite / Join</button>
+            <button id="offlineToggleBtn" type="button" class="chip bg-amber-500/20 text-amber-300 border border-amber-400/40 cursor-pointer">Simulate Offline</button>
+            <button id="openNewTaskModalBtn" type="button">Create task +</button>
+        </div>
+    </section>
+
+    <!-- Presence + Conflict Alert Strip -->
+    <section class="bg-[#141416] rounded-3xl p-5 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-xs">
+        <div class="flex flex-wrap items-center gap-3">
+            <span class="text-[#8e8e96] uppercase">Live Presence:</span>
+            <div id="presenceList" class="flex flex-wrap items-center gap-2"></div>
+        </div>
+        <div id="offlineQueueBadge" class="hidden px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40"></div>
+        <div id="conflictAlert" class="hidden px-3 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-400/40"></div>
+    </section>
+
+    <!-- Kanban Board -->
+    <section id="board" class="space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+            <div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Team board (OCC Versioned)</h2>
+                <p class="text-sm text-[#8e8e96] mt-1">Moves enforce `expectedVersion` (`vN`) to detect concurrent conflicts (`HTTP 409` / `task:conflict`).</p>
+            </div>
+            <div class="flex items-center space-x-2 text-xs font-mono" id="taskFilterButtons">
+                <button type="button" data-filter="ALL" aria-pressed="true" class="task-filter-btn active chip chip-lime cursor-pointer">All Tasks</button>
+                <button type="button" data-filter="MY" aria-pressed="false" class="task-filter-btn chip bg-white/10 text-white cursor-pointer">My tasks</button>
+                <button type="button" data-filter="HIGH" aria-pressed="false" class="task-filter-btn chip bg-white/10 text-white cursor-pointer">Urgent &amp; High</button>
             </div>
         </div>
 
-        <!-- Right Action CTAs -->
-        <div class="flex items-center space-x-4">
-            <div class="hidden md:flex items-center space-x-2 text-xs font-mono text-[#8e8e96]">
-                <span class="h-2 w-2 rounded-full bg-[#c8f07a]"></span>
-                <span class="text-white font-bold" id="socketLagDisplay">2.4ms Lag</span>
-            </div>
-
-            <a href="https://github.com/ShreeharshaNL/real-time-collaboration-platform" target="_blank" class="hidden sm:inline-flex px-4 py-2 rounded-full border border-white/15 hover:border-white/30 text-xs font-mono text-white transition">
-                GitHub Repo
-            </a>
-
-            <button id="openNewTaskModalBtn" class="btn-kinetic-primary text-xs sm:text-sm">
-                + New Issue
-            </button>
+        <div class="list-search">
+            <label for="listQuery">Find a task</label>
+            <input type="search" id="listQuery" placeholder="Ticket, title or assignee" aria-controls="board">
+            <span id="matchCount" role="status"></span>
         </div>
-    </header>
 
-    <!-- Main Content Container with Spacious Layout -->
-    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 space-y-16">
-        
-        <!-- Center Stage Hero Section (Kinetic Visual Architecture) -->
-        <section class="relative">
-            <!-- Decorative Floating Shapes -->
-            <div class="absolute -left-8 top-1/3 w-24 h-12 border-4 border-[#d6c9ff] rounded-full rotate-45 -z-10 opacity-70 pointer-events-none hidden lg:block"></div>
-            <div class="absolute -right-6 top-1/4 w-28 h-28 bg-[#9fd3ff] rounded-3xl -rotate-12 -z-10 opacity-60 pointer-events-none hidden lg:block"></div>
-
-            <!-- Central Large Dark Stage Container -->
-            <div class="kinetic-stage p-8 sm:p-12 lg:p-16 space-y-10">
-                
-                <!-- Huge Headline -->
-                <div class="space-y-4">
-                    <h1 class="text-6xl sm:text-7xl lg:text-8xl font-extrabold tracking-[-0.04em] leading-[1.02] text-[#f4f2ec]">
-                        your next <span class="text-[#c8f07a]">sprint release.</span>
-                    </h1>
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs sm:text-sm text-[#8e8e96] pt-2">
-                        <p class="max-w-xl text-base text-[#8e8e96] font-normal">
-                            High-concurrency collaborative workspace powered by WebSockets, Socket.IO multi-node clustering with Redis 7.2 Pub/Sub, and Cloudflare D1 persistence.
-                        </p>
-                        <span class="hidden sm:inline font-mono text-[13px] text-[#8e8e96]">
-                            Interactive task updates and peer events broadcast across all nodes
-                        </span>
-                    </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="bg-[#141416] rounded-3xl p-5 border border-white/10 flex flex-col space-y-4">
+                <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                    <span class="chip chip-lavender">Backlog</span>
+                    <span id="count-TODO" class="font-mono text-xs text-[#8e8e96] font-bold">0</span>
                 </div>
-
-                <!-- 4 Colorful Interactive Preview Cards (100% Collaborative Platform Content) -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4">
-                    
-                    <!-- Card 1: Tangerine WebSocket Heartbeat / Stream Frequency -->
-                    <div class="bg-[#ff8a3d] text-[#0a0a0c] rounded-2xl p-5 flex flex-col justify-between h-44 shadow-lg cursor-pointer hover:scale-[1.02] transition">
-                        <div class="text-[11px] font-mono font-black tracking-widest uppercase">
-                            STREAM FREQUENCY
-                        </div>
-                        <!-- Animated Equalizer Bars -->
-                        <div class="space-y-2">
-                            <div class="flex items-end space-x-1.5 h-10">
-                                <span class="w-2.5 bg-[#0a0a0c] rounded-full eq-bar-1"></span>
-                                <span class="w-2.5 bg-[#0a0a0c] rounded-full eq-bar-2"></span>
-                                <span class="w-2.5 bg-[#0a0a0c] rounded-full eq-bar-3"></span>
-                                <span class="w-2.5 bg-[#0a0a0c] rounded-full eq-bar-4"></span>
-                                <span class="w-2.5 bg-[#0a0a0c] rounded-full eq-bar-5"></span>
-                                <span class="w-2.5 bg-[#0a0a0c] rounded-full eq-bar-6"></span>
-                            </div>
-                            <div class="text-[10px] font-mono font-bold tracking-tight">60 HZ WEBSOCKET PULSE</div>
-                        </div>
-                    </div>
-
-                    <!-- Card 2: Sky Blue Active Engineer Presence Card -->
-                    <div class="bg-[#9fd3ff] text-[#0a0a0c] rounded-2xl p-5 flex flex-col justify-between h-44 shadow-lg cursor-pointer hover:scale-[1.02] transition">
-                        <div class="text-[11px] font-mono font-black tracking-widest uppercase">
-                            ACTIVE PRESENCE
-                        </div>
-                        <div class="space-y-1.5">
-                            <div class="bg-[#0a0a0c] text-white rounded-xl px-3.5 py-1.5 font-bold text-xs flex items-center space-x-1.5 self-start" id="activeEngineerBadge">
-                                <span class="h-2 w-2 rounded-full bg-[#c8f07a]"></span>
-                                <span>Shreeharsha N L</span>
-                            </div>
-                            <div class="bg-white text-[#0a0a0c] rounded-xl px-3.5 py-1.5 font-semibold text-[11px] self-start shadow-sm">
-                                Principal Systems Architect
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Card 3: Lavender Redis Pub/Sub Metric Ring -->
-                    <div class="bg-[#d6c9ff] text-[#0a0a0c] rounded-2xl p-5 flex flex-col justify-between h-44 shadow-lg cursor-pointer hover:scale-[1.02] transition">
-                        <div class="text-[11px] font-mono font-black tracking-wider uppercase">
-                            REDIS PUB/SUB MESH
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <div class="h-14 w-14 rounded-full border-4 border-[#0a0a0c] flex items-center justify-center">
-                                <span class="h-3 w-3 rounded-full bg-[#0a0a0c] animate-ping"></span>
-                            </div>
-                            <div class="text-right">
-                                <div class="text-sm font-black font-mono" id="activeSocketsDisplay">48 ACTIVE</div>
-                                <div class="text-[10px] font-mono font-semibold">0ms SYNC LAG</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Card 4: Pink Spinning Sprint Sync Badge -->
-                    <div class="bg-[#ffb3c7] text-[#0a0a0c] rounded-2xl p-5 flex items-center justify-center h-44 shadow-lg relative overflow-hidden cursor-pointer hover:scale-[1.02] transition">
-                        <div class="relative h-24 w-24 flex items-center justify-center">
-                            <!-- Spinning text ring -->
-                            <svg class="spin-text absolute inset-0 w-full h-full" viewBox="0 0 100 100">
-                                <path id="textCircle" d="M 50, 50 m -37, 0 a 37,37 0 1,1 74,0 a 37,37 0 1,1 -74,0" fill="none"></path>
-                                <text font-size="9" font-weight="900" letter-spacing="1.5">
-                                    <textPath href="#textCircle" fill="#0a0a0c">
-                                        • SPRINT 42 ACTIVE • DISTRIBUTED SYNC •
-                                    </textPath>
-                                </text>
-                            </svg>
-                            <span class="h-4 w-6 rounded-full bg-[#0a0a0c]"></span>
-                        </div>
-                    </div>
-
-                </div>
+                <div id="col-TODO" class="space-y-3 flex-1 min-h-[200px]"></div>
             </div>
-        </section>
 
-        <!-- Unclustered, Spacious Kanban Board Section -->
-        <section class="space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+            <div class="bg-[#141416] rounded-3xl p-5 border border-white/10 flex flex-col space-y-4">
+                <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                    <span class="chip chip-tangerine">In progress</span>
+                    <span id="count-IN_PROGRESS" class="font-mono text-xs text-[#ff8a3d] font-bold">0</span>
+                </div>
+                <div id="col-IN_PROGRESS" class="space-y-3 flex-1 min-h-[200px]"></div>
+            </div>
+
+            <div class="bg-[#141416] rounded-3xl p-5 border border-white/10 flex flex-col space-y-4">
+                <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                    <span class="chip chip-sky">In review</span>
+                    <span id="count-REVIEW" class="font-mono text-xs text-[#9fd3ff] font-bold">0</span>
+                </div>
+                <div id="col-REVIEW" class="space-y-3 flex-1 min-h-[200px]"></div>
+            </div>
+
+            <div class="bg-[#141416] rounded-3xl p-5 border border-white/10 flex flex-col space-y-4">
+                <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                    <span class="chip chip-lime">Done</span>
+                    <span id="count-DONE" class="font-mono text-xs text-[#c8f07a] font-bold">0</span>
+                </div>
+                <div id="col-DONE" class="space-y-3 flex-1 min-h-[200px]"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Shared Collaborative Yjs CRDT Document + Version History -->
+    <section id="crdt-doc" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-8 bg-[#141416] rounded-3xl p-6 sm:p-8 border border-white/10 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <div>
-                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Sprint 42 Kanban Board</h2>
-                    <p class="text-sm text-[#8e8e96] mt-1">Live distributed task synchronization powered by Cloudflare D1 SQL.</p>
+                    <h3 class="font-bold text-xl text-white">Shared Yjs CRDT Document</h3>
+                    <p class="text-xs text-[#8e8e96] font-mono mt-1">Edits stay conflict-free across simultaneous users &amp; converge automatically after offline disconnects.</p>
                 </div>
-
-                <!-- Filter Chips -->
-                <div class="flex items-center space-x-2 text-xs font-mono" id="taskFilterButtons">
-                    <button onclick="filterTasks('ALL')" class="task-filter-btn active chip chip-lime">All Tasks</button>
-                    <button onclick="filterTasks('MY')" class="task-filter-btn chip bg-white/10 text-white">My Issues</button>
-                    <button onclick="filterTasks('HIGH')" class="task-filter-btn chip bg-white/10 text-white">Urgent & High</button>
+                <div class="flex items-center gap-2 font-mono text-xs">
+                    <span id="docVersionBadge" class="chip bg-white/10 text-[#c8f07a]">CRDT v1</span>
+                    <button id="saveSnapshotBtn" type="button" class="chip chip-lime cursor-pointer">Save Snapshot</button>
                 </div>
             </div>
 
-            <!-- Kanban Column Grid -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                
-                <!-- Column 1: Backlog -->
-                <div class="bg-[#141416] rounded-3xl p-5 border border-white/10 flex flex-col space-y-4">
-                    <div class="flex items-center justify-between border-b border-white/10 pb-3">
-                        <span class="chip chip-lavender">Backlog</span>
-                        <span id="count-TODO" class="font-mono text-xs text-[#8e8e96] font-bold">0</span>
-                    </div>
-                    <div id="col-TODO" class="space-y-3 flex-1 min-h-[220px]">
-                        <!-- Dynamic Tasks -->
-                    </div>
-                </div>
-
-                <!-- Column 2: In Development -->
-                <div class="bg-[#141416] rounded-3xl p-5 border border-white/10 flex flex-col space-y-4">
-                    <div class="flex items-center justify-between border-b border-white/10 pb-3">
-                        <span class="chip chip-tangerine">In Development</span>
-                        <span id="count-IN_PROGRESS" class="font-mono text-xs text-[#ff8a3d] font-bold">0</span>
-                    </div>
-                    <div id="col-IN_PROGRESS" class="space-y-3 flex-1 min-h-[220px]">
-                        <!-- Dynamic Tasks -->
-                    </div>
-                </div>
-
-                <!-- Column 3: Code Review -->
-                <div class="bg-[#141416] rounded-3xl p-5 border border-white/10 flex flex-col space-y-4">
-                    <div class="flex items-center justify-between border-b border-white/10 pb-3">
-                        <span class="chip chip-sky">Code Review</span>
-                        <span id="count-REVIEW" class="font-mono text-xs text-[#9fd3ff] font-bold">0</span>
-                    </div>
-                    <div id="col-REVIEW" class="space-y-3 flex-1 min-h-[220px]">
-                        <!-- Dynamic Tasks -->
-                    </div>
-                </div>
-
-                <!-- Column 4: Shipped & Deployed -->
-                <div class="bg-[#141416] rounded-3xl p-5 border border-white/10 flex flex-col space-y-4">
-                    <div class="flex items-center justify-between border-b border-white/10 pb-3">
-                        <span class="chip chip-lime">Shipped & Deployed</span>
-                        <span id="count-DONE" class="font-mono text-xs text-[#c8f07a] font-bold">0</span>
-                    </div>
-                    <div id="col-DONE" class="space-y-3 flex-1 min-h-[220px]">
-                        <!-- Dynamic Tasks -->
-                    </div>
-                </div>
-
-            </div>
-        </section>
-
-        <!-- Live Engineering Channel & Chat Section -->
-        <section class="bg-[#141416] rounded-3xl p-6 sm:p-8 border border-white/10 space-y-5">
-            <div class="flex items-center justify-between border-b border-white/10 pb-4">
-                <div class="flex items-center space-x-3">
-                    <span class="h-3 w-3 rounded-full bg-[#c8f07a]"></span>
-                    <h3 class="font-bold text-xl text-white">#architecture &bull; Real-Time Socket Stream</h3>
-                </div>
-                <button onclick="simulatePeerMessage()" class="chip chip-lime cursor-pointer text-xs">
-                    + Peer Socket Ping (Marcus Vance)
-                </button>
-            </div>
-
-            <!-- Dynamic Messages from /api/messages -->
-            <div id="chatMessages" class="space-y-3 max-h-64 overflow-y-auto pr-2">
-                <!-- Dynamically loaded from D1 -->
-            </div>
-
-            <!-- Message Form -->
-            <form id="chatForm" class="flex items-center space-x-3 pt-2">
-                <input type="text" id="chatInput" placeholder="Broadcast socket message to all connected peers..." class="flex-1 bg-[#1a1a1e] border border-white/10 rounded-full px-5 py-3 text-sm text-white focus:outline-none focus:border-[#c8f07a] transition">
-                <button type="submit" class="btn-kinetic-primary text-sm px-6">
-                    Broadcast
-                </button>
-            </form>
-        </section>
-
-    </main>
-
-    <!-- Modal: Create New Issue -->
-    <div id="newTaskModal" class="fixed inset-0 bg-black/75 backdrop-blur-md hidden items-center justify-center p-4 z-50">
-        <div class="bg-[#141416] border border-white/15 rounded-3xl p-8 max-w-lg w-full space-y-6 shadow-2xl">
-            <div class="flex items-center justify-between border-b border-white/10 pb-4">
-                <div class="flex items-center space-x-2">
-                    <span class="chip chip-lime">NEW TICKET</span>
-                    <h3 class="font-black text-xl text-white">Create Issue</h3>
-                </div>
-                <button id="closeModalBtn" class="text-[#8e8e96] hover:text-white text-2xl font-mono">&times;</button>
-            </div>
-
-            <form id="createTaskForm" class="space-y-4 text-sm font-sans">
-                <div class="space-y-1.5">
-                    <label class="text-[#8e8e96] font-semibold text-xs font-mono uppercase">Issue Title:</label>
-                    <input type="text" id="taskTitleInput" required placeholder="e.g. Implement Kafka tombstone event handler" class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-[#c8f07a]">
-                </div>
-
-                <div class="space-y-1.5">
-                    <label class="text-[#8e8e96] font-semibold text-xs font-mono uppercase">Technical Description:</label>
-                    <textarea id="taskDescInput" rows="3" placeholder="Context, invariants, and acceptance criteria..." class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-[#c8f07a]"></textarea>
-                </div>
-
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="space-y-1.5">
-                        <label class="text-[#8e8e96] font-semibold text-xs font-mono uppercase">Priority:</label>
-                        <select id="taskPriorityInput" class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-[#c8f07a]">
-                            <option value="MEDIUM">MEDIUM</option>
-                            <option value="HIGH">HIGH</option>
-                            <option value="URGENT">URGENT</option>
-                            <option value="LOW">LOW</option>
-                        </select>
-                    </div>
-
-                    <div class="space-y-1.5">
-                        <label class="text-[#8e8e96] font-semibold text-xs font-mono uppercase">Assignee:</label>
-                        <input type="text" id="taskAssigneeInput" value="Shreeharsha N L" class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-[#c8f07a]">
-                    </div>
-                </div>
-
-                <div class="pt-4 border-t border-white/10 flex items-center justify-end space-x-3">
-                    <button type="button" id="cancelModalBtn" class="px-5 py-2.5 rounded-full text-[#8e8e96] hover:text-white font-mono text-xs transition">Cancel</button>
-                    <button type="submit" class="btn-kinetic-primary text-xs font-bold">
-                        Publish to Board &rarr;
-                    </button>
-                </div>
-            </form>
+            <div id="remoteCursors" class="flex flex-wrap gap-2 text-xs font-mono min-h-[20px]"></div>
+            <textarea id="collabDocEditor" rows="8" aria-label="Shared CRDT Document Editor" class="w-full bg-[#1a1a1f] border border-white/10 rounded-2xl p-4 text-sm font-mono text-[#f4f2ec] focus:outline-none focus:border-[#c8f07a]" placeholder="Sign in or click Demo Session to co-edit via Yjs CRDT…"></textarea>
         </div>
+
+        <div class="lg:col-span-4 bg-[#141416] rounded-3xl p-6 border border-white/10 space-y-4">
+            <div class="border-b border-white/10 pb-3 flex items-center justify-between">
+                <h4 class="font-bold text-base text-white">Version History</h4>
+                <button id="refreshDocBtn" type="button" class="text-xs font-mono text-[#c8f07a] underline cursor-pointer">Refresh</button>
+            </div>
+            <div id="docVersionsList" class="space-y-2 max-h-64 overflow-y-auto font-mono text-xs"></div>
+        </div>
+    </section>
+
+    <!-- Chat Channel with Cursor Pagination & Typing Indicators -->
+    <section class="bg-[#141416] rounded-3xl p-6 sm:p-8 border border-white/10 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+            <div class="flex items-center space-x-3">
+                <span class="h-3 w-3 rounded-full bg-[#c8f07a]"></span>
+                <h3 class="font-bold text-xl text-white">#architecture &bull; Real-Time Channel</h3>
+            </div>
+            <div class="flex items-center gap-3 font-mono text-xs">
+                <span id="typingIndicator" class="text-[#c8f07a]"></span>
+                <button id="loadOlderMsgsBtn" type="button" class="hidden chip bg-white/10 text-white cursor-pointer">Load older (cursor)</button>
+            </div>
+        </div>
+
+        <div id="chatMessages" class="space-y-3 max-h-64 overflow-y-auto pr-2"></div>
+
+        <form id="chatForm" class="flex items-center space-x-3 pt-2">
+            <input type="text" aria-label="Message" required id="chatInput" placeholder="Message the channel (streams via DO WebSocket)…" class="flex-1 bg-[#1a1a1e] border border-white/10 rounded-full px-5 py-3 text-sm text-white focus:outline-none focus:border-[#c8f07a] transition">
+            <button type="submit" class="btn-kinetic-primary text-sm px-6 cursor-pointer">Send</button>
+        </form>
+    </section>
+
+    <!-- Real Engineering Telemetry & Workspace Audit Log -->
+    <section class="bg-[#141416] rounded-3xl p-6 sm:p-8 border border-white/10 space-y-5">
+        <div class="flex items-center justify-between border-b border-white/10 pb-4">
+            <div>
+                <h3 class="font-bold text-xl text-white">Engineering Telemetry &amp; Audit Log</h3>
+                <p class="text-xs text-[#8e8e96] font-mono mt-1">Genuine live Durable Object WebSocket count, measured broadcast RTT latency (`p50/p95 ms`), sequence state, and immutable audit trail.</p>
+            </div>
+            <button id="refreshTelemetryBtn" type="button" class="chip bg-white/10 text-white font-mono text-xs cursor-pointer">Refresh Stats</button>
+        </div>
+        <div id="telemetryGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 font-mono text-xs"></div>
+        <div id="auditLogList" class="space-y-1.5 max-h-48 overflow-y-auto font-mono text-[11px]"></div>
+    </section>
+
+</main>
+
+<!-- Auth Modal -->
+<dialog id="authModal" class="p-0 rounded-3xl border border-white/15 bg-[#141416] text-white max-w-md w-full shadow-2xl">
+    <div class="p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+            <h3 class="font-black text-xl">SyncEngine Account</h3>
+            <button id="closeAuthModalBtn" type="button" class="text-2xl font-mono text-[#8e8e96] hover:text-white cursor-pointer">&times;</button>
+        </div>
+        <form id="authForm" class="space-y-3 text-xs font-mono">
+            <div id="authNameWrap" class="hidden space-y-1">
+                <label for="authNameInput">Display Name</label>
+                <input id="authNameInput" type="text" placeholder="Jordan Lee" class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-2.5 text-white">
+            </div>
+            <div class="space-y-1">
+                <label for="authEmailInput">Email</label>
+                <input id="authEmailInput" type="email" required placeholder="engineer@company.com" class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-2.5 text-white">
+            </div>
+            <div class="space-y-1">
+                <label for="authPasswordInput">Password (min 8 chars)</label>
+                <input id="authPasswordInput" type="password" required minlength="8" class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-2.5 text-white">
+            </div>
+            <p id="authErrorMsg" class="text-red-400 hidden"></p>
+            <div class="flex items-center justify-between pt-2">
+                <button id="toggleAuthModeBtn" type="button" class="text-[#c8f07a] underline cursor-pointer">Need an account? Register</button>
+                <button type="submit" class="btn-kinetic-primary text-xs px-5 py-2 cursor-pointer">Continue</button>
+            </div>
+        </form>
     </div>
+</dialog>
 
-    <!-- Footer -->
-    <footer class="border-t border-white/10 bg-[#0a0a0c] py-10 mt-16 text-center text-sm font-mono text-[#8e8e96]">
-        <div class="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div>SyncEngine &bull; WebSockets, Socket.IO, Redis 7.2 Pub/Sub & Cloudflare D1</div>
-            <div class="text-[#c8f07a] font-bold">Engineered by Shreeharsha N L &bull; collab.shreeharsha.online</div>
+<!-- Invite / Join Modal -->
+<dialog id="inviteModal" class="p-0 rounded-3xl border border-white/15 bg-[#141416] text-white max-w-md w-full shadow-2xl">
+    <div class="p-6 space-y-4 font-mono text-xs">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+            <h3 class="font-black text-lg font-sans">Workspace Invitations &amp; RBAC</h3>
+            <button id="closeInviteModalBtn" type="button" class="text-2xl text-[#8e8e96] hover:text-white cursor-pointer">&times;</button>
         </div>
-    </footer>
+        <div class="space-y-2 border-b border-white/10 pb-4">
+            <div class="text-[#8e8e96] uppercase">Generate Invite Code (OWNER/ADMIN)</div>
+            <div class="flex gap-2">
+                <select id="inviteRoleSelect" class="bg-[#1a1a1e] border border-white/10 rounded-xl p-2 flex-1 text-white">
+                    <option value="MEMBER">MEMBER (Edit tasks/chat/doc)</option>
+                    <option value="VIEWER">VIEWER (Read-only RBAC)</option>
+                    <option value="ADMIN">ADMIN (Manage invites)</option>
+                </select>
+                <button id="createInviteBtn" type="button" class="chip chip-lime cursor-pointer">Generate</button>
+            </div>
+            <div id="generatedInviteCode" class="text-[#c8f07a] break-all"></div>
+        </div>
+        <form id="acceptInviteForm" class="space-y-2">
+            <div class="text-[#8e8e96] uppercase">Accept Workspace Invite</div>
+            <div class="flex gap-2">
+                <input id="acceptInviteInput" type="text" required placeholder="inv-xxxxxxxx" class="bg-[#1a1a1e] border border-white/10 rounded-xl p-2 flex-1 text-white">
+                <button type="submit" class="chip bg-white/10 text-white cursor-pointer">Join</button>
+            </div>
+        </form>
+        <p id="inviteFeedback" class="text-[#c8f07a]"></p>
+    </div>
+</dialog>
 
-    <script src="app.js"></script>
+<!-- Create Task Modal -->
+<dialog id="newTaskModal" aria-label="Create task">
+    <div class="bg-[#141416] border border-white/15 rounded-3xl p-8 max-w-lg w-full space-y-6 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-white/10 pb-4">
+            <div class="flex items-center space-x-2">
+                <span class="chip chip-lime">Task</span>
+                <h3 class="font-black text-xl text-white">Create task</h3>
+            </div>
+            <button aria-label="Close" id="closeModalBtn" class="text-[#8e8e96] hover:text-white text-2xl font-mono cursor-pointer">&times;</button>
+        </div>
+
+        <form id="createTaskForm" class="space-y-4 text-sm font-sans">
+            <div class="space-y-1.5">
+                <label for="taskTitleInput" class="text-[#8e8e96] font-semibold text-xs font-mono uppercase">Task name</label>
+                <input type="text" id="taskTitleInput" required placeholder="e.g. Harden Durable Object heartbeat TTL" class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-[#c8f07a]">
+            </div>
+            <div class="space-y-1.5">
+                <label for="taskDescInput" class="text-[#8e8e96] font-semibold text-xs font-mono uppercase">Details</label>
+                <textarea id="taskDescInput" rows="3" placeholder="What needs doing?" class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-[#c8f07a]"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                    <label for="taskPriorityInput" class="text-[#8e8e96] font-semibold text-xs font-mono uppercase">Priority</label>
+                    <select id="taskPriorityInput" class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-3 text-white">
+                        <option value="MEDIUM">MEDIUM</option>
+                        <option value="HIGH">HIGH</option>
+                        <option value="URGENT">URGENT</option>
+                        <option value="LOW">LOW</option>
+                    </select>
+                </div>
+                <div class="space-y-1.5">
+                    <label for="taskAssigneeInput" class="text-[#8e8e96] font-semibold text-xs font-mono uppercase">Assignee</label>
+                    <input type="text" id="taskAssigneeInput" placeholder="Auto-filled from profile" class="w-full bg-[#1a1a1e] border border-white/10 rounded-xl p-3 text-white">
+                </div>
+            </div>
+            <div class="pt-4 border-t border-white/10 flex items-center justify-end space-x-3">
+                <button type="button" id="cancelModalBtn" class="px-5 py-2.5 rounded-full text-[#8e8e96] hover:text-white font-mono text-xs transition cursor-pointer">Cancel</button>
+                <button type="submit" class="btn-kinetic-primary text-xs font-bold cursor-pointer">Create task &rarr;</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<dialog id="recordDetail" aria-labelledby="recordName">
+    <header><div><p>Task activity</p><h2 id="recordName"></h2></div><form method="dialog"><button autofocus>Close</button></form></header>
+    <p id="recordStatus" role="status"></p>
+    <ol id="recordEntries"></ol>
+    <button type="button" id="recordMore" hidden>Show more</button>
+</dialog>
+
+<footer class="credits">SyncEngine · Shreeharsha N L · Durable Objects WebSockets + Yjs CRDT</footer>
+
+<script type="module" src="app.js"></script>
+<script type="module" src="record-detail.js"></script>
 </body>
 </html>

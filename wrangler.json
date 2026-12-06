@@ -17,6 +17,22 @@
       "database_id": "8ae4f3af-2494-4d28-bc52-664bac1105fd"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "WORKSPACE_ROOM",
+        "class_name": "WorkspaceRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "WorkspaceRoom"
+      ]
+    }
+  ],
   "routes": [
     {
       "pattern": "collab.shreeharsha.online",
