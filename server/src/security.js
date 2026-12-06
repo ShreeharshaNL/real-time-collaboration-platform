@@ -40,7 +40,11 @@ async function verifyPassword(pw, hash) {
 }
 
 function sanitizeText(str, maxLen = 2000) {
-    return String(str ?? '').trim().slice(0, maxLen);
+    return String(str ?? '')
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<\/?[a-zA-Z!][^>]*>/g, '')
+        .trim()
+        .slice(0, maxLen);
 }
 
 module.exports = {

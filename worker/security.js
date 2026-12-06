@@ -9,7 +9,11 @@ export function hasRole(actualRole, requiredRole) {
 }
 
 export function sanitizeText(val, maxLen = 2000) {
-    return String(val ?? '').trim().slice(0, maxLen);
+    return String(val ?? '')
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<\/?[a-zA-Z!][^>]*>/g, '')
+        .trim()
+        .slice(0, maxLen);
 }
 
 function b64urlEncode(bytes) {
@@ -75,17 +79,21 @@ export async function signJwt(payload, env, ttlSeconds = 86400) {
 }
 
 export async function verifyJwt(token, env) {
-    if (!token) return null;
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-    const secret = getSecret(env);
-    const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
-    const sig = b64urlDecode(parts[2]);
-    const valid = await crypto.subtle.verify('HMAC', key, sig, encoder.encode(`${parts[0]}.${parts[1]}`));
-    if (!valid) return null;
-    const claims = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[1])));
-    if (!claims.sub || (claims.exp && claims.exp < Math.floor(Date.now() / 1000))) return null;
-    return claims;
+    try {
+        if (!token) return null;
+        const parts = token.split('.');
+        if (parts.length !== 3) return null;
+        const secret = getSecret(env);
+        const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+        const sig = b64urlDecode(parts[2]);
+        const valid = await crypto.subtle.verify('HMAC', key, sig, encoder.encode(`${parts[0]}.${parts[1]}`));
+        if (!valid) return null;
+        const claims = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[1])));
+        if (!claims.sub || (claims.exp && claims.exp < Math.floor(Date.now() / 1000))) return null;
+        return claims;
+    } catch {
+        return null;
+    }
 }
 
 export async function authenticateRequest(request, env) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as Y from 'yjs';
-import { hashPassword, hasRole, signJwt, verifyJwt, verifyPassword } from '../worker/security.js';
+import { hashPassword, hasRole, sanitizeText, signJwt, verifyJwt, verifyPassword } from '../worker/security.js';
 
 test('RBAC role hierarchy enforces VIEWER < MEMBER < ADMIN < OWNER', () => {
     assert.equal(hasRole('OWNER', 'ADMIN'), true);
@@ -21,6 +21,8 @@ test('WebCrypto PBKDF2 hashing and HS256 JWT roundtrip reject tampered tokens', 
     const decoded = await verifyJwt(token, env);
     assert.equal(decoded.sub, 'usr-1');
     assert.equal(await verifyJwt(token + 'x', env), null);
+    assert.equal(await verifyJwt('invalid.jwt.token', env), null);
+    assert.equal(sanitizeText('<script>alert(1)</script><b>Hello</b>'), 'Hello');
 });
 
 test('Yjs CRDT offline divergence converges identically upon merge', () => {
